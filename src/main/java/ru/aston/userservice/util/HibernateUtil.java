@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 
 public class HibernateUtil {
     private static final Logger logger = LoggerFactory.getLogger(HibernateUtil.class);
-    private static final SessionFactory sessionFactory = buildSessionFactory();
+    private static SessionFactory sessionFactory = buildSessionFactory();
 
     private static SessionFactory buildSessionFactory() {
         try {
@@ -22,7 +22,14 @@ public class HibernateUtil {
         return sessionFactory;
     }
 
+    /** Только для тестов: подмена фабрики (Testcontainers). */
+    public static void setSessionFactory(SessionFactory factory) {
+        sessionFactory = factory;
+    }
+
     public static void shutdown() {
-        getSessionFactory().close();
+        if (sessionFactory != null) {
+            sessionFactory.close();
+        }
     }
 }
