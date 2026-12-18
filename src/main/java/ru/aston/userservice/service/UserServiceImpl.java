@@ -1,54 +1,74 @@
 package ru.aston.userservice.service;
 
-import ru.aston.userservice.dao.UserDao;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ru.aston.userservice.dto.UserMapper;
+import ru.aston.userservice.dto.UserRequestDto;
+import ru.aston.userservice.dto.UserResponseDto;
 import ru.aston.userservice.entity.User;
 import ru.aston.userservice.exception.ServiceException;
+import ru.aston.userservice.repository.UserRepository;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.stream.Collectors;
 
+@Service
 public class UserServiceImpl implements UserService {
-    private final UserDao userDao;
 
-    public UserServiceImpl(UserDao userDao) {
-        this.userDao = userDao;
+    private final UserRepository userRepository;
+
+    public UserServiceImpl(UserRepository userRepository) {
+        this.userRepository = userRepository;
     }
 
     @Override
-    public User create(User user) {
-        if (user.getEmail() == null || user.getEmail().isBlank()) {
-            throw new ServiceException("Email must not be blank");
+    @Transactional
+    public UserResponseDto create(UserRequestDto dto) {
+        if (userRepository.existsByEmail(dto.getEmail())) {
+            throw new ServiceException("User with email " + dto.getEmail() + " already exists");
         }
-        return userDao.save(user);
+        User saved = userRepository.save(UserMapper.toEntity(dto));
+        return UserMapper.toDto(saved);
     }
 
     @Override
-    public Optional<User> getById(Long id) {
-        if (id == null || id <= 0) {
-            throw new ServiceException("Id must be positive");
+    @Transactional(readOnly = true)
+    public UserResponseDto getById(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ServiceException("User with id " + id + " not found"));
+        return UserMapper.toDto(user);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserResponseDto> getAll() {
+        return userRepository.findAll().stream()
+                .map(UserMapper::toDto)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public UserResponseDto update(Long id, UserRequestDto dto) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ServiceException("User with id " + id + " not found"));
+
+        if (!user.getEmail().equals(dto.getEmail()) && userRepository.existsByEmail(dto.getEmail())) {
+            throw new ServiceException("User with email " + dto.getEmail() + " already exists");
         }
-        return userDao.findById(id);
+
+        user.setName(dto.getName());
+        user.setEmail(dto.getEmail());
+        user.setAge(dto.getAge());
+        return UserMapper.toDto(userRepository.save(user));
     }
 
     @Override
-    public List<User> getAll() {
-        return userDao.findAll();
-    }
-
-    @Override
-    public User update(User user) {
-        if (user.getId() == null) {
-            throw new ServiceException("Cannot update user without id");
-        }
-        userDao.update(user);
-        return user;
-    }
-
-    @Override
+    @Transactional
     public void delete(Long id) {
-        if (id == null || id <= 0) {
-            throw new ServiceException("Id must be positive");
+        if (!userRepository.existsById(id)) {
+            throw new ServiceException("User with id " + id + " not found");
         }
-        userDao.deleteById(id);
+        userRepository.deleteById(id);
     }
 }

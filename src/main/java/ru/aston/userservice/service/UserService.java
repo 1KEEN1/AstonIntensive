@@ -1,13 +1,14 @@
 package ru.aston.userservice.service;
 
-import ru.aston.userservice.entity.User;
+import ru.aston.userservice.dto.UserRequestDto;
+import ru.aston.userservice.dto.UserResponseDto;
+
 import java.util.List;
-import java.util.Optional;
 
 public interface UserService {
-    User create(User user);
-    Optional<User> getById(Long id);
-    List<User> getAll();
-    User update(User user);
+    UserResponseDto create(UserRequestDto dto);
+    UserResponseDto getById(Long id);
+    List<UserResponseDto> getAll();
+    UserResponseDto update(Long id, UserRequestDto dto);
     void delete(Long id);
 }
