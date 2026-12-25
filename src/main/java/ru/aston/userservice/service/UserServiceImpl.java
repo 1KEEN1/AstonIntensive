@@ -6,6 +6,8 @@ import ru.aston.userservice.dto.UserMapper;
 import ru.aston.userservice.dto.UserRequestDto;
 import ru.aston.userservice.dto.UserResponseDto;
 import ru.aston.userservice.entity.User;
+import ru.aston.userservice.event.UserEvent;
+import ru.aston.userservice.event.UserEventProducer;
 import ru.aston.userservice.exception.ServiceException;
 import ru.aston.userservice.repository.UserRepository;
 
@@ -16,9 +18,11 @@ import java.util.stream.Collectors;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final UserEventProducer eventProducer;
 
-    public UserServiceImpl(UserRepository userRepository) {
+    public UserServiceImpl(UserRepository userRepository, UserEventProducer eventProducer) {
         this.userRepository = userRepository;
+        this.eventProducer = eventProducer;
     }
 
     @Override
@@ -28,6 +32,7 @@ public class UserServiceImpl implements UserService {
             throw new ServiceException("User with email " + dto.getEmail() + " already exists");
         }
         User saved = userRepository.save(UserMapper.toEntity(dto));
+        eventProducer.send(new UserEvent("CREATE", saved.getEmail()));
         return UserMapper.toDto(saved);
     }
 
@@ -66,9 +71,10 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void delete(Long id) {
-        if (!userRepository.existsById(id)) {
-            throw new ServiceException("User with id " + id + " not found");
-        }
-        userRepository.deleteById(id);
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ServiceException("User with id " + id + " not found"));
+        String email = user.getEmail();
+        userRepository.delete(user);
+        eventProducer.send(new UserEvent("DELETE", email));
     }
 }
